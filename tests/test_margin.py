@@ -148,3 +148,11 @@ def test_cli_without_token_or_data(tmp_path, monkeypatch, capsys):
     assert "no data yet" in capsys.readouterr().err
     assert main(["--db", db, "status"]) == 0
     assert "Nothing synced yet" in capsys.readouterr().out
+
+
+def test_clean_token():
+    from margin.plugins.ynab import clean_token
+    assert clean_token('  "abc123"\n') == "abc123"
+    assert clean_token("Bearer abc123") == "abc123"
+    assert clean_token("<abc123>") == "abc123"
+    assert clean_token("  ") is None

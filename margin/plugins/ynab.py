@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import ssl
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
@@ -53,13 +54,36 @@ def _ssl_context() -> ssl.SSLContext:
     return ssl.create_default_context(cafile=certifi.where())
 
 
+def clean_token(raw: str | None) -> str | None:
+    """Undo common paste mistakes: whitespace or newlines, wrapping quotes,
+    angle brackets, a leading 'Bearer '."""
+    if not raw:
+        return None
+    t = raw.strip().strip("\"'<>").strip()
+    if t.lower().startswith("bearer "):
+        t = t[7:].strip()
+    return t or None
+
+
 def _http_get(path: str, token: str, params: dict[str, str] | None = None) -> dict[str, Any]:
     url = f"{API}{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as resp:
-        return json.load(resp)["data"]
+    try:
+        with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as resp:
+            return json.load(resp)["data"]
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise PermissionError(
+                f"YNAB rejected the token (401). The token Margin sent is {len(token)} "
+                "characters long. Check that YNAB_TOKEN holds the full token from YNAB > "
+                "Account Settings > Developer Settings, set in this same terminal window "
+                "(run `echo $YNAB_TOKEN` to see it), and that the token wasn't revoked."
+            ) from None
+        if e.code == 429:
+            raise RuntimeError("YNAB rate limit hit (200 requests/hour). Try again later.") from None
+        raise
 
 
 @register("ynab")
@@ -71,7 +95,7 @@ class YNABSource:
 
     def __init__(self, token: str | None = None, plan: str | None = None,
                  getter: Callable[[str, dict[str, str] | None], dict] | None = None):
-        token = token or os.environ.get("YNAB_TOKEN")
+        token = clean_token(token or os.environ.get("YNAB_TOKEN"))
         if getter is None and not token:
             raise ValueError("YNAB plugin needs a token (YNAB_TOKEN env var).")
         self.plan = plan or os.environ.get("YNAB_PLAN")
