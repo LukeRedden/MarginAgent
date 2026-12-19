@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS budgets (
 CREATE TABLE IF NOT EXISTS sync_state (source TEXT PRIMARY KEY, last_sync TEXT);
 """
 
+DATA_TABLES = ("accounts", "transactions", "goals", "budgets")
+
 
 def _d(v: str | None) -> date | None:
     return date.fromisoformat(v) if v else None
@@ -36,9 +38,19 @@ class Store:
         self.db = sqlite3.connect(str(path))
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        cols = {r["name"] for r in self.db.execute("PRAGMA table_info(sync_state)")}
+        if "scope" not in cols:  # added in 0.1.1: which plan/file a source was synced from
+            self.db.execute("ALTER TABLE sync_state ADD COLUMN scope TEXT")
 
-    def save(self, r: SyncResult, source: str | None = None, synced_on: date | None = None) -> None:
+    def save(self, r: SyncResult, source: str | None = None, synced_on: date | None = None,
+             scope: str | None = None) -> None:
+        """Store a sync. `scope` names what was synced (e.g. a YNAB plan id); when it
+        differs from the last sync of this source, that source's old rows are dropped
+        first so two plans never get mixed together."""
         with self.db:
+            if source and scope is not None and self.scope(source) not in (None, scope):
+                for table in DATA_TABLES:
+                    self.db.execute(f"DELETE FROM {table} WHERE source=?", (source,))
             for a in r.accounts:
                 self.db.execute("REPLACE INTO accounts VALUES (?,?,?,?,?,?)",
                                 (a.id, a.source, a.name, a.kind.value, a.balance_cents, int(a.closed)))
@@ -56,8 +68,26 @@ class Store:
                                 (b.source, b.month.isoformat(), b.category, b.group,
                                  b.assigned_cents, b.spent_cents, b.available_cents))
             if source:
-                self.db.execute("REPLACE INTO sync_state VALUES (?,?)",
-                                (source, (synced_on or date.today()).isoformat()))
+                self.db.execute(
+                    "REPLACE INTO sync_state (source, last_sync, scope) VALUES (?,?,?)",
+                    (source, (synced_on or date.today()).isoformat(), scope))
+
+    def scope(self, source: str) -> str | None:
+        row = self.db.execute("SELECT scope FROM sync_state WHERE source=?", (source,)).fetchone()
+        return row["scope"] if row else None
+
+    def stats(self) -> dict:
+        """What's in the store, for `margin status`."""
+        out = {t: self.db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in DATA_TABLES}
+        lo, hi = self.db.execute("SELECT MIN(date), MAX(date) FROM transactions").fetchone()
+        out["first_txn"], out["last_txn"] = lo, hi
+        out["months"] = self.db.execute(
+            "SELECT substr(date,1,7) m, COUNT(*), SUM(amount_cents) FROM transactions "
+            "GROUP BY m ORDER BY m DESC LIMIT 6").fetchall()
+        out["budget_months"] = [r[0] for r in self.db.execute(
+            "SELECT DISTINCT month FROM budgets ORDER BY month DESC")]
+        out["syncs"] = [dict(r) for r in self.db.execute("SELECT * FROM sync_state")]
+        return out
 
     def last_sync(self, source: str) -> date | None:
         row = self.db.execute("SELECT last_sync FROM sync_state WHERE source=?", (source,)).fetchone()

@@ -50,15 +50,56 @@ def _http_get(path: str, token: str, params: dict[str, str] | None = None) -> di
 
 @register("ynab")
 class YNABSource:
-    def __init__(self, token: str | None = None, plan_id: str = "last-used",
+    """`plan` may be a plan id, a plan name (case-insensitive, partial match
+    allowed), or None. With None, the YNAB_PLAN env var is used, and failing
+    that the most recently modified plan, since YNAB's own "last-used" plan is
+    often a sandbox or test plan."""
+
+    def __init__(self, token: str | None = None, plan: str | None = None,
                  getter: Callable[[str, dict[str, str] | None], dict] | None = None):
         token = token or os.environ.get("YNAB_TOKEN")
         if getter is None and not token:
             raise ValueError("YNAB plugin needs a token (YNAB_TOKEN env var).")
-        self.plan_id = plan_id
+        self.plan = plan or os.environ.get("YNAB_PLAN")
         self._get = getter or (lambda path, params=None: _http_get(path, token, params))
+        self.plan_id: str | None = None
+        self.plan_name: str | None = None
+
+    def plans(self) -> list[dict[str, Any]]:
+        """Plans sorted most recently modified first."""
+        plans = self._get("/budgets", None)["budgets"]
+        return sorted(plans, key=lambda b: b.get("last_modified_on") or "", reverse=True)
+
+    def resolve_plan(self) -> tuple[str, str]:
+        plans = self.plans()
+        if not plans:
+            raise ValueError("This YNAB token can't see any plans.")
+        if not self.plan:
+            chosen = plans[0]
+        else:
+            want = self.plan.strip().lower()
+            matches = [b for b in plans if b["id"] == self.plan
+                       or b["name"].strip().lower() == want]
+            matches = matches or [b for b in plans if want in b["name"].lower()]
+            if len(matches) != 1:
+                names = ", ".join(repr(b["name"].strip()) for b in plans)
+                raise ValueError(f"Plan {self.plan!r} matched {len(matches)} plans. Yours: {names}")
+            chosen = matches[0]
+        self.plan_id, self.plan_name = chosen["id"], chosen["name"].strip()
+        return self.plan_id, self.plan_name
+
+    def _txn(self, t: dict[str, Any], **override: Any) -> Transaction:
+        fields = dict(
+            id=t["id"], source=self.name, account_id=t["account_id"],
+            date=date.fromisoformat(t["date"]), amount_cents=milli_to_cents(t["amount"]),
+            payee=t.get("payee_name"), category=t.get("category_name"),
+            memo=t.get("memo"), transfer=bool(t.get("transfer_account_id")))
+        fields.update(override)
+        return Transaction(**fields)
 
     def sync(self, since: date | None = None) -> SyncResult:
+        if not self.plan_id:
+            self.resolve_plan()
         base = f"/budgets/{self.plan_id}"
         out = SyncResult()
 
@@ -74,11 +115,17 @@ class YNABSource:
         for t in self._get(f"{base}/transactions", params)["transactions"]:
             if t.get("deleted"):
                 continue
-            out.transactions.append(Transaction(
-                id=t["id"], source=self.name, account_id=t["account_id"],
-                date=date.fromisoformat(t["date"]), amount_cents=milli_to_cents(t["amount"]),
-                payee=t.get("payee_name"), category=t.get("category_name"),
-                memo=t.get("memo"), transfer=bool(t.get("transfer_account_id"))))
+            subs = [st for st in t.get("subtransactions") or [] if not st.get("deleted")]
+            if not subs:
+                out.transactions.append(self._txn(t))
+                continue
+            # Split: store each piece under its own category instead of "Split".
+            for st in subs:
+                out.transactions.append(self._txn(
+                    t, id=st["id"], amount_cents=milli_to_cents(st["amount"]),
+                    payee=st.get("payee_name") or t.get("payee_name"),
+                    category=st.get("category_name"), memo=st.get("memo") or t.get("memo"),
+                    transfer=bool(st.get("transfer_account_id"))))
 
         month = self._get(f"{base}/months/current", None)["month"]
         month_start = date.fromisoformat(month["month"])

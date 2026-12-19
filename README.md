@@ -15,7 +15,7 @@ margin/
     store.py       Local SQLite store (Margin owns the data)
     guardrails.py  Hard trade limits, enforced in code (speculative accounts only, paper by default)
   plugins/
-    ynab.py        Read-only YNAB plugin (REST API, personal access token)
+    ynab.py        Read-only YNAB plugin (REST API, personal access token, plan picking, split transactions)
     csv_import.py  Bank or card CSV exports
   modules/
     budget.py      Monthly summary, overspending, savings-goal pace
@@ -29,10 +29,19 @@ python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 
 export YNAB_TOKEN=...        # YNAB > Account Settings > Developer Settings
-margin sync ynab
-margin report                # this month's check-in
+margin plans                 # list your YNAB plans; the most recently edited is the default
+margin sync ynab             # or: margin sync ynab --plan "Plan Name"
+margin status                # what was pulled, by month
+margin report                # this month's check-in (or --month 2026-11)
 margin sync csv --path bank.csv
 pytest
+```
+
+Data is stored in `~/.margin/margin.db` (override with `--db` or `MARGIN_DB`), so the
+commands work from any folder. To always use one YNAB plan, set `YNAB_PLAN="Plan Name"`.
+Switching plans clears the old plan's YNAB data so the two never mix.
+
+```bash
 ```
 
 ## Writing a plugin
