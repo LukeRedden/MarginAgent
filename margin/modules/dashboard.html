@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Margin</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --surface-2: #f3f3f3;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230;
+  --good: #0aac23; --good-text: #006c10; --critical: #dc3c3d; --warning: #fbb315;
+  --track: #eeeeee; --accent: #191919;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624;
+    --good-text: #53c556; --track: #2a2a2a; --accent: #efefef;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --series-1: #338ced; --series-2: #e76624;
+  --good-text: #53c556; --track: #2a2a2a; --accent: #efefef;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body.viz-root {
+  background: var(--page); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 24px 64px; }
+header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.brand { font-weight: 700; font-size: 20px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); position: relative; }
+.brand-mark::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 3px; border-radius: 2px; background: var(--page); }
+nav { display: flex; gap: 4px; background: var(--surface-2); padding: 3px; border-radius: 10px; }
+nav button {
+  border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 500;
+  padding: 6px 12px; border-radius: 8px; cursor: pointer;
+}
+nav button[aria-selected="true"] { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 0 0 1px var(--border); }
+nav .soon { font-size: 11px; opacity: .7; margin-left: 4px; }
+.spacer { flex: 1; }
+select, .ghost {
+  font: inherit; color: var(--text-primary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer;
+}
+.meta { color: var(--text-secondary); font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; min-width: 0; }
+.card h2 { font-size: 15px; margin: 0; font-weight: 600; }
+.card-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+.card-head .sub { color: var(--text-secondary); font-size: 12px; }
+.card-head .ghost { margin-left: auto; font-size: 12px; padding: 3px 8px; }
+.span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; }
+.span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+@media (max-width: 900px) { .span-3 { grid-column: span 6; } .span-4, .span-5, .span-7, .span-8 { grid-column: span 12; } }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; }
+.tile .delta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.delta .good { color: var(--good-text); font-weight: 600; }
+.delta .bad { color: var(--critical); font-weight: 600; }
+/* horizontal bars */
+.hbars { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; column-gap: 12px; row-gap: 2px; align-items: center; }
+.hbar-row { display: contents; }
+.hbar-row > * { padding: 5px 0; }
+.hbar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbar-track { position: relative; height: 22px; outline: none; }
+.hbar-fill { position: absolute; left: 0; top: 4px; bottom: 4px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 3px; }
+.hbar-plan { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text-primary); opacity: .55; border-radius: 1px; }
+.hbar-track:hover .hbar-fill, .hbar-track:focus .hbar-fill { filter: brightness(1.12); }
+.hbar-track:focus-visible { box-shadow: 0 0 0 2px var(--series-1); border-radius: 4px; }
+.hbar-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hbar-value .flag { color: var(--critical); font-size: 12px; font-weight: 600; margin-left: 6px; }
+.legend { display: flex; gap: 16px; color: var(--text-secondary); font-size: 12px; margin-top: 12px; flex-wrap: wrap; }
+.legend i { display: inline-block; vertical-align: -1px; margin-right: 6px; }
+.key-rect { width: 10px; height: 10px; border-radius: 2px; }
+.key-tick { width: 2px; height: 12px; background: var(--text-primary); opacity: .55; }
+/* callouts */
+.callout { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--grid); }
+.callout:first-of-type { border-top: 0; padding-top: 0; }
+.status-icon { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; }
+.status-icon.critical { background: var(--critical); }
+.status-icon.good { background: var(--good); }
+.status-icon.warning { background: var(--warning); color: #0b0b0b; }
+.status-icon.neutral { background: var(--axis); }
+.callout .t { font-weight: 600; }
+.callout .s { color: var(--text-secondary); font-size: 12px; }
+.empty { color: var(--text-secondary); padding: 8px 0; }
+/* goals */
+.goal { padding: 10px 0; border-top: 1px solid var(--grid); }
+.goal:first-of-type { border-top: 0; padding-top: 0; }
+.goal-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.goal-name { font-weight: 600; }
+.goal-pct { font-variant-numeric: tabular-nums; }
+.progress { height: 8px; background: var(--track); border-radius: 4px; margin: 8px 0 6px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.goal-sub { display: flex; justify-content: space-between; gap: 12px; color: var(--text-secondary); font-size: 12px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.pill.good { color: var(--good-text); } .pill.bad { color: var(--critical); }
+/* svg chart */
+svg text { fill: var(--text-secondary); font-size: 11px; font-family: inherit; }
+.trend-hit { fill: transparent; cursor: default; outline: none; }
+.trend-hit:hover, .trend-hit:focus { fill: var(--text-primary); fill-opacity: .05; }
+/* tables */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.amt-in { color: var(--good-text); }
+.scroll { max-height: 360px; overflow: auto; }
+/* tooltip */
+#tip {
+  position: fixed; pointer-events: none; z-index: 10; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.14); min-width: 150px; display: none;
+}
+#tip .tt-title { color: var(--text-secondary); margin-bottom: 4px; }
+#tip .tt-row { display: flex; align-items: center; gap: 8px; }
+#tip .tt-row b { font-size: 13px; font-variant-numeric: tabular-nums; }
+#tip .tt-row span { color: var(--text-secondary); }
+#tip .tt-key { width: 10px; height: 2px; border-radius: 1px; }
+.soon-card { text-align: center; padding: 48px 24px; }
+.soon-card h2 { font-size: 18px; margin-bottom: 8px; }
+.soon-card p { color: var(--text-secondary); max-width: 520px; margin: 6px auto; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Margin</div>
+    <nav role="tablist" aria-label="Sections">
+      <button role="tab" aria-selected="true" data-tab="budget">Budget</button>
+      <button role="tab" aria-selected="false" data-tab="retirement">Retirement<span class="soon">soon</span></button>
+      <button role="tab" aria-selected="false" data-tab="speculative">Speculative<span class="soon">soon</span></button>
+    </nav>
+    <div class="spacer"></div>
+    <span class="meta" id="synced"></span>
+    <label><span class="meta" style="margin-right:6px">Month</span><select id="month"></select></label>
+    <button class="ghost" id="theme" title="Toggle light or dark">Theme</button>
+  </header>
+
+  <main id="tab-budget">
+    <div class="grid">
+      <div class="card tile span-3"><div class="label">Income</div><div class="value" id="k-income"></div><div class="delta" id="d-income"></div></div>
+      <div class="card tile span-3"><div class="label">Spending</div><div class="value" id="k-spending"></div><div class="delta" id="d-spending"></div></div>
+      <div class="card tile span-3"><div class="label">Net saved</div><div class="value" id="k-net"></div><div class="delta" id="d-net"></div></div>
+      <div class="card tile span-3"><div class="label">Savings rate</div><div class="value" id="k-rate"></div><div class="delta" id="d-rate"></div></div>
+
+      <section class="card span-8">
+        <div class="card-head"><h2>Where it went</h2><span class="sub" id="cat-sub"></span><button class="ghost" data-toggle="cats">Table</button></div>
+        <div id="cats-chart"></div>
+        <div id="cats-table" hidden></div>
+        <div class="legend" id="cats-legend"><span><i class="key-tick"></i>Planned amount</span></div>
+      </section>
+
+      <section class="card span-4">
+        <div class="card-head"><h2>Needs attention</h2></div>
+        <div id="attention"></div>
+      </section>
+
+      <section class="card span-7">
+        <div class="card-head"><h2>Income vs spending</h2><span class="sub">last 6 months</span><button class="ghost" data-toggle="trend">Table</button></div>
+        <div id="trend-chart"></div>
+        <div id="trend-table" hidden></div>
+        <div class="legend"><span><i class="key-rect" style="background:var(--series-1)"></i>Income</span><span><i class="key-rect" style="background:var(--series-2)"></i>Spending</span></div>
+      </section>
+
+      <section class="card span-5">
+        <div class="card-head"><h2>Savings goals</h2></div>
+        <div id="goals"></div>
+      </section>
+
+      <section class="card span-5">
+        <div class="card-head"><h2>Top payees</h2></div>
+        <div id="payees"></div>
+      </section>
+
+      <section class="card span-7">
+        <div class="card-head"><h2>Recent transactions</h2></div>
+        <div class="scroll" id="recent"></div>
+      </section>
+    </div>
+  </main>
+
+  <main id="tab-retirement" hidden>
+    <div class="card soon-card">
+      <h2>Retirement monitor</h2>
+      <p>Coming in Phase 2: your 401(k) and IRA performance against the S&amp;P 500, a total-market fund, a 60/40 mix and your own benchmark, with alerts when your allocation drifts.</p>
+      <p>Read-only. Margin never trades in these accounts.</p>
+    </div>
+  </main>
+  <main id="tab-speculative" hidden>
+    <div class="card soon-card">
+      <h2>Speculative account</h2>
+      <p>Coming in Phase 3: positions, market theses and a trade log, starting with paper trading. Every order passes hard limits on position size, daily loss and allowed symbols.</p>
+    </div>
+  </main>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const DATA = /*__MARGIN_DATA__*/null;
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const usd = (c, dp) => {
+  const v = (c || 0) / 100, d = dp ?? (Math.abs(v) >= 1000 ? 0 : 2);
+  return (v < 0 ? "-" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+};
+const pct = (x) => x == null ? "n/a" : Math.round(x * 100) + "%";
+const monthName = (iso, short) => new Date(iso + "T00:00:00").toLocaleDateString("en-US", short ? { month: "short" } : { month: "long", year: "numeric" });
+
+/* tooltip: values lead, labels follow; textContent only */
+const tip = $("tip");
+function showTip(evt, title, rows) {
+  tip.replaceChildren(el("div", "tt-title", title));
+  for (const r of rows) {
+    const row = el("div", "tt-row");
+    if (r.color) { const k = el("i", "tt-key"); k.style.background = r.color; row.append(k); }
+    row.append(el("b", null, r.value), el("span", null, r.label));
+    tip.append(row);
+  }
+  tip.style.display = "block";
+  let x, y;
+  if (evt.clientX != null && evt.type.startsWith("pointer")) { x = evt.clientX; y = evt.clientY; }
+  else { const b = evt.target.getBoundingClientRect(); x = b.left + b.width / 2; y = b.top; }
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x + 14)) + "px";
+  tip.style.top = Math.max(8, y - h - 12) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+function hover(node, fn) {
+  node.tabIndex = 0;
+  node.addEventListener("pointermove", (e) => showTip(e, ...fn()));
+  node.addEventListener("focus", (e) => showTip(e, ...fn()));
+  node.addEventListener("pointerleave", hideTip);
+  node.addEventListener("blur", hideTip);
+}
+
+function table(headers, rows, numCols) {
+  const t = el("table"), thead = el("thead"), tr = el("tr");
+  headers.forEach((h, i) => tr.append(el("th", numCols.includes(i) ? "num" : null, h)));
+  thead.append(tr); t.append(thead);
+  const tb = el("tbody");
+  for (const r of rows) {
+    const row = el("tr");
+    r.forEach((c, i) => { const td = el("td", numCols.includes(i) ? "num" : null); if (c instanceof Node) td.append(c); else td.textContent = c; row.append(td); });
+    tb.append(row);
+  }
+  t.append(tb);
+  return t;
+}
+
+function delta(node, cur, prev, { goodWhenUp = true, isRate = false } = {}) {
+  node.replaceChildren();
+  if (prev == null || cur == null) { node.textContent = "No prior month"; return; }
+  const diff = cur - prev;
+  if (Math.abs(diff) < (isRate ? 0.005 : 1)) { node.textContent = "Same as last month"; return; }
+  const up = diff > 0, good = up === goodWhenUp;
+  const s = el("span", good ? "good" : "bad", (up ? "▲ " : "▼ ") + (isRate ? Math.abs(Math.round(diff * 100)) + " pts" : usd(Math.abs(diff))));
+  node.append(s, document.createTextNode(" vs last month"));
+}
+
+function renderBudget(i) {
+  const months = DATA.months, m = months[i], prev = months[i + 1];
+  $("k-income").textContent = usd(m.income);
+  $("k-spending").textContent = usd(m.spending);
+  $("k-net").textContent = usd(m.net);
+  $("k-rate").textContent = pct(m.savings_rate);
+  delta($("d-income"), m.income, prev?.income);
+  delta($("d-spending"), m.spending, prev?.spending, { goodWhenUp: false });
+  delta($("d-net"), m.net, prev?.net);
+  delta($("d-rate"), m.savings_rate, prev?.savings_rate, { isRate: true });
+
+  /* categories: one series, sorted, direct value labels, plan tick */
+  const cats = m.categories.filter((c) => c.spent > 0);
+  $("cat-sub").textContent = cats.length + " categories";
+  const max = Math.max(1, ...cats.map((c) => Math.max(c.spent, c.assigned || 0)));
+  const chart = el("div", "hbars");
+  for (const c of cats) {
+    const row = el("div", "hbar-row");
+    const label = el("div", "hbar-label", c.name); label.title = c.name;
+    const track = el("div", "hbar-track");
+    const fill = el("div", "hbar-fill"); fill.style.width = (c.spent / max * 100) + "%";
+    track.append(fill);
+    if (c.assigned) { const p = el("div", "hbar-plan"); p.style.left = `calc(${c.assigned / max * 100}% - 1px)`; track.append(p); }
+    const val = el("div", "hbar-value", usd(c.spent));
+    if (c.available != null && c.available < 0) val.append(el("span", "flag", "⚠ over"));
+    hover(track, () => [c.name, [
+      { value: usd(c.spent), label: "spent", color: "var(--series-1)" },
+      ...(c.assigned != null ? [{ value: usd(c.assigned), label: "planned" }] : []),
+      ...(c.available != null ? [{ value: usd(c.available), label: c.available < 0 ? "overspent" : "left" }] : []),
+      { value: pct(c.spent / (m.spending || 1)), label: "of spending" },
+    ]]);
+    row.append(label, track, val);
+    chart.append(row);
+  }
+  $("cats-chart").replaceChildren(cats.length ? chart : el("div", "empty", "No spending recorded this month."));
+  $("cats-legend").hidden = !cats.some((c) => c.assigned);
+  $("cats-table").replaceChildren(table(["Category", "Spent", "Planned", "Left"],
+    cats.map((c) => [c.name, usd(c.spent, 2), c.assigned != null ? usd(c.assigned, 2) : "", c.available != null ? usd(c.available, 2) : ""]), [1, 2, 3]));
+
+  /* needs attention */
+  const att = $("attention"); att.replaceChildren();
+  const add = (kind, icon, t, s) => { const c = el("div", "callout"); const ic = el("span", "status-icon " + kind, icon); ic.setAttribute("aria-hidden", "true"); const b = el("div"); b.append(el("div", "t", t), el("div", "s", s)); c.append(ic, b); att.append(c); };
+  for (const o of m.overspent) add("critical", "!", o.name, "Over plan by " + usd(o.over, 2) + ". Cover it by moving money from another category.");
+  for (const g of DATA.goals.filter((g) => g.on_track === false)) add("warning", "!", g.name, "Behind pace. Needs " + usd(g.needed) + " a month to hit the target.");
+  if (m.savings_rate != null && m.savings_rate < 0) add("critical", "!", "Spent more than you earned", "Net " + usd(m.net) + " this month.");
+  if (!att.childElementCount) add("good", "✓", "All clear", "Nothing over plan this month.");
+
+  /* trend: grouped bars, 6 months ending at the selected one */
+  const series = months.slice(i, i + 6).reverse();
+  renderTrend(series);
+  $("trend-table").replaceChildren(table(["Month", "Income", "Spending", "Net"],
+    series.map((s) => [monthName(s.month), usd(s.income, 2), usd(s.spending, 2), usd(s.net, 2)]), [1, 2, 3]));
+
+  /* payees */
+  $("payees").replaceChildren(m.payees.length ? table(["Payee", "Visits", "Spent"], m.payees.map((p) => [p[0], String(p[2]), usd(p[1], 2)]), [1, 2]) : el("div", "empty", "No payees this month."));
+
+  /* recent */
+  $("recent").replaceChildren(m.recent.length ? table(["Date", "Payee", "Category", "Amount"], m.recent.map((t) => {
+    const a = el("span", t.amount > 0 ? "amt-in" : null, (t.amount > 0 ? "+" : "") + usd(t.amount, 2));
+    return [new Date(t.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }), t.payee || "", t.category || "", a];
+  }), [3]) : el("div", "empty", "No transactions this month."));
+}
+
+function renderTrend(series) {
+  const W = 640, H = 230, padL = 48, padR = 8, padT = 12, padB = 28;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", "100%"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Income and spending by month");
+  const mk = (t, a) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  const maxV = Math.max(1, ...series.flatMap((s) => [s.income, s.spending]));
+  const step = niceStep(maxV / 4), top = Math.ceil(maxV / step) * step;
+  const y = (v) => padT + (H - padT - padB) * (1 - v / top);
+  for (let v = 0; v <= top + 1; v += step) {
+    svg.append(mk("line", { x1: padL, x2: W - padR, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+    const t = mk("text", { x: padL - 8, y: y(v) + 4, "text-anchor": "end" }); t.textContent = usd(v, 0); svg.append(t);
+  }
+  const band = (W - padL - padR) / Math.max(series.length, 1), bw = Math.min(28, band * 0.3), gap = 2;
+  const bar = (x, v, color) => {
+    const h = Math.max(0, y(0) - y(v)), r = Math.min(4, h);
+    const d = `M${x},${y(0)} V${y(0) - h + r} Q${x},${y(0) - h} ${x + r},${y(0) - h} H${x + bw - r} Q${x + bw},${y(0) - h} ${x + bw},${y(0) - h + r} V${y(0)} Z`;
+    svg.append(mk("path", { d, fill: color }));
+  };
+  series.forEach((s, k) => {
+    const cx = padL + band * k + band / 2;
+    bar(cx - bw - gap / 2, s.income, "var(--series-1)");
+    bar(cx + gap / 2, s.spending, "var(--series-2)");
+    const t = mk("text", { x: cx, y: H - 8, "text-anchor": "middle" }); t.textContent = monthName(s.month, true); svg.append(t);
+    const hit = mk("rect", { class: "trend-hit", x: padL + band * k + 2, y: padT, width: band - 4, height: H - padT - padB, rx: 6 });
+    hover(hit, () => [monthName(s.month), [
+      { value: usd(s.income), label: "income", color: "var(--series-1)" },
+      { value: usd(s.spending), label: "spending", color: "var(--series-2)" },
+      { value: usd(s.net), label: "net" },
+    ]]);
+    svg.append(hit);
+  });
+  $("trend-chart").replaceChildren(svg);
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1)))); const n = x / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+
+function renderGoals() {
+  const box = $("goals"); box.replaceChildren();
+  if (!DATA.goals.length) { box.append(el("div", "empty", "No savings goals yet. Add a target to a category in YNAB and it shows up here.")); return; }
+  for (const g of [...DATA.goals].sort((a, b) => a.pct - b.pct)) {
+    const d = el("div", "goal"), top = el("div", "goal-top");
+    top.append(el("span", "goal-name", g.name), el("span", "goal-pct", pct(g.pct) + " of " + usd(g.target)));
+    const bar = el("div", "progress"), f = el("div"); f.style.width = Math.min(100, g.pct * 100) + "%"; bar.append(f);
+    hover(bar, () => [g.name, [{ value: usd(g.saved), label: "saved", color: "var(--series-1)" }, { value: usd(Math.max(0, g.target - g.saved)), label: "to go" }]]);
+    const sub = el("div", "goal-sub");
+    const left = [];
+    if (g.target_date) left.push("by " + monthName(g.target_date));
+    if (g.needed != null && g.pct < 1) left.push("needs " + usd(g.needed) + "/mo");
+    sub.append(el("span", null, left.join(" · ") || usd(g.saved) + " saved"));
+    if (g.pct >= 1) sub.append(el("span", "pill good", "✓ Funded"));
+    else if (g.on_track === true) sub.append(el("span", "pill good", "✓ On track"));
+    else if (g.on_track === false) sub.append(el("span", "pill bad", "! Behind"));
+    d.append(top, bar, sub); box.append(d);
+  }
+}
+
+function init() {
+  if (!DATA || !DATA.months.length) {
+    $("tab-budget").replaceChildren(Object.assign(el("div", "card soon-card"), {}));
+    const c = $("tab-budget").firstChild;
+    c.append(el("h2", null, "No data yet"), el("p", null, "Run  margin sync ynab  in Terminal, then open the dashboard again."));
+    return;
+  }
+  $("synced").textContent = DATA.last_sync ? "Synced " + new Date(DATA.last_sync + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  const sel = $("month");
+  DATA.months.forEach((m, i) => sel.append(Object.assign(el("option", null, monthName(m.month)), { value: i })));
+  sel.addEventListener("change", () => renderBudget(+sel.value));
+  renderGoals();
+  renderBudget(0);
+}
+
+document.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
+  const k = b.dataset.toggle, tbl = $(k + "-table"), ch = $(k + "-chart");
+  const showTable = tbl.hidden; tbl.hidden = !showTable; ch.hidden = showTable;
+  b.textContent = showTable ? "Chart" : "Table";
+}));
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  for (const t of ["budget", "retirement", "speculative"]) $("tab-" + t).hidden = t !== b.dataset.tab;
+  $("month").parentElement.style.visibility = b.dataset.tab === "budget" ? "" : "hidden";
+}));
+$("theme").addEventListener("click", () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+});
+init();
+</script>
+</body>
+</html>

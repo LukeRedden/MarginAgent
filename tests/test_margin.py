@@ -156,3 +156,12 @@ def test_clean_token():
     assert clean_token("Bearer abc123") == "abc123"
     assert clean_token("<abc123>") == "abc123"
     assert clean_token("  ") is None
+
+
+def test_dashboard_renders(synced):
+    from margin.modules.dashboard import build_data, render
+    data = build_data(synced, today=date(2026, 12, 19))
+    (m,) = data["months"]
+    assert m["income"] == 400000 and m["overspent"][0]["name"] == "Groceries"
+    html = render(data)
+    assert "/*__MARGIN_DATA__*/null" not in html and '"Emergency Fund"' in html

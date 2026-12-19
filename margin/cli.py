@@ -5,6 +5,7 @@
     margin sync csv --path bank.csv     # import a CSV export
     margin status                       # what's stored, and where
     margin report [--month 2026-12]     # print the monthly check-in
+    margin dashboard                    # sync (if YNAB_TOKEN is set) and open the dashboard
 
 Data lives in ~/.margin/margin.db unless --db or MARGIN_DB says otherwise, so
 commands work the same from any folder.
@@ -45,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("plans", help="list YNAB plans this token can see")
     sub.add_parser("status", help="show what's in the local store")
+
+    dsh = sub.add_parser("dashboard", help="open the visual dashboard in your browser")
+    dsh.add_argument("--no-sync", action="store_true", help="skip pulling fresh data first")
+    dsh.add_argument("--no-open", action="store_true", help="write the file but don't open it")
 
     r = sub.add_parser("report", help="monthly check-in")
     r.add_argument("--month", help="YYYY-MM (default: this month)")
@@ -97,6 +102,22 @@ def main(argv: list[str] | None = None) -> int:
               f"{len(result.budgets)} categories, {len(result.goals)} goals from {label}"
               f"{' (changes since ' + since.isoformat() + ')' if since else ''}.")
         print(f"Saved to {db_path}")
+        return 0
+
+    if args.cmd == "dashboard":
+        if not args.no_sync and os.environ.get("YNAB_TOKEN"):
+            code = main(["--db", db_path, "sync", "ynab"])
+            if code:
+                print("Showing the data you already have.", file=sys.stderr)
+        elif not args.no_sync:
+            print("YNAB_TOKEN isn't set, so showing the data you already have.", file=sys.stderr)
+        from .modules.dashboard import build_data, render
+        out = Path(db_path).parent / "dashboard.html"
+        out.write_text(render(build_data(store)), encoding="utf-8")
+        print(f"Dashboard: {out}")
+        if not args.no_open:
+            import webbrowser
+            webbrowser.open(out.resolve().as_uri())
         return 0
 
     if args.cmd == "status":
