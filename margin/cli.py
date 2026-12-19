@@ -6,6 +6,7 @@
     margin status                       # what's stored, and where
     margin report [--month 2026-12]     # print the monthly check-in
     margin dashboard                    # sync (if YNAB_TOKEN is set) and open the dashboard
+    margin export --out data.json       # dashboard data as JSON (used by the web dashboard)
 
 Data lives in ~/.margin/margin.db unless --db or MARGIN_DB says otherwise, so
 commands work the same from any folder.
@@ -50,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     dsh = sub.add_parser("dashboard", help="open the visual dashboard in your browser")
     dsh.add_argument("--no-sync", action="store_true", help="skip pulling fresh data first")
     dsh.add_argument("--no-open", action="store_true", help="write the file but don't open it")
+
+    ex = sub.add_parser("export", help="write dashboard data as JSON")
+    ex.add_argument("--out", required=True, help="output file")
 
     r = sub.add_parser("report", help="monthly check-in")
     r.add_argument("--month", help="YYYY-MM (default: this month)")
@@ -118,6 +122,16 @@ def main(argv: list[str] | None = None) -> int:
         if not args.no_open:
             import webbrowser
             webbrowser.open(out.resolve().as_uri())
+        return 0
+
+    if args.cmd == "export":
+        import json
+        from .modules.dashboard import build_data
+        data = build_data(store)
+        if not data["months"]:
+            return _fail("nothing to export; the store has no transactions. Sync first.")
+        Path(args.out).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        print(f"Exported {len(data['months'])} months to {args.out}")
         return 0
 
     if args.cmd == "status":

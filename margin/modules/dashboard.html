@@ -398,7 +398,7 @@ function init() {
   if (!DATA || !DATA.months.length) {
     $("tab-budget").replaceChildren(Object.assign(el("div", "card soon-card"), {}));
     const c = $("tab-budget").firstChild;
-    c.append(el("h2", null, "No data yet"), el("p", null, "Run  margin sync ynab  in Terminal, then open the dashboard again."));
+    c.append(el("h2", null, "No data yet"), el("p", null, "Data appears after the first sync. Run the \u201cSync dashboard data\u201d job on GitHub, or run  margin sync ynab  in Terminal."));
     return;
   }
   $("synced").textContent = DATA.last_sync ? "Synced " + new Date(DATA.last_sync + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";

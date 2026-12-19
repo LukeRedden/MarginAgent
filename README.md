@@ -59,3 +59,29 @@ class MyBank:
 2. Retirement monitor: read-only PortfolioSource plugins, benchmark comparison, drift alerts, rebalancing suggestions.
 3. Speculative account: TradingBroker plugin, paper trading first, every order through `Guardrails`.
 4. Agent layer: Claude reads the store, writes check-ins and market theses, runs on a schedule.
+
+## Private web dashboard (app.marginfinance.co)
+
+The same dashboard page, served by a Cloudflare Worker (`web/`) behind Cloudflare Access.
+
+- **Login:** Cloudflare Access allows only the emails on its policy. The Worker also verifies
+  the Access login token (signature, issuer, audience, expiry, and optionally `ALLOWED_EMAIL`)
+  and returns 403 if anything is missing, so it fails closed. It is not served on workers.dev.
+- **Data:** `.github/workflows/sync.yml` runs every 4 hours (or on demand), syncs YNAB,
+  and writes the dashboard JSON to a private Workers KV namespace. Nothing is committed to git.
+- **Deploy:** `.github/workflows/deploy-web.yml` tests and deploys on every change to `web/`
+  or the dashboard page.
+
+GitHub settings it needs (Settings > Secrets and variables > Actions):
+
+| Kind | Name | What |
+|---|---|---|
+| Secret | `YNAB_TOKEN` | YNAB personal access token |
+| Secret | `CLOUDFLARE_API_TOKEN` | Cloudflare token from the "Edit Cloudflare Workers" template |
+| Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account id |
+| Variable | `ACCESS_TEAM_DOMAIN` | Zero Trust team name, e.g. `margin` (from `margin.cloudflareaccess.com`) |
+| Variable | `ACCESS_AUD` | The Access application's Audience (AUD) tag |
+| Variable | `ALLOWED_EMAIL` | Optional extra check: the email(s) allowed in, comma-separated |
+| Variable | `YNAB_PLAN` | Optional: YNAB plan name to sync |
+
+Worker tests: `cd web && npm ci && npm test`.

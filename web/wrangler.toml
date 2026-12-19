@@ -1,0 +1,23 @@
+# Margin HQ web dashboard (Cloudflare Worker).
+# Deployed by .github/workflows/deploy-web.yml; you don't need to run wrangler yourself.
+name = "margin-hq"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Only reachable on the custom domain (behind Cloudflare Access), never on workers.dev.
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "app.marginfinance.co", custom_domain = true }]
+
+# Copies the shared dashboard page from the Python package before each deploy.
+[build]
+command = "node scripts/copy-template.mjs"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[[kv_namespaces]]
+binding = "MARGIN_KV"
+id = "__KV_NAMESPACE_ID__"   # filled in by scripts/ensure-kv.sh during deploy

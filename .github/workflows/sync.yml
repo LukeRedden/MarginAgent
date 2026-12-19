@@ -1,0 +1,55 @@
+# Pulls fresh data from YNAB and publishes it to the private web dashboard.
+# Runs every 4 hours, and on demand from the Actions tab ("Run workflow").
+name: Sync dashboard data
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Margin
+        run: pip install .
+
+      - name: Sync from YNAB
+        env:
+          YNAB_TOKEN: ${{ secrets.YNAB_TOKEN }}
+          YNAB_PLAN: ${{ vars.YNAB_PLAN }}
+        run: |
+          margin --db "$RUNNER_TEMP/margin.db" sync ynab --full
+          margin --db "$RUNNER_TEMP/margin.db" export --out "$RUNNER_TEMP/dashboard.json"
+
+      - name: Publish to the dashboard
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          id=$(scripts/ensure-kv.sh)
+          curl -fsS -X PUT \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @"$RUNNER_TEMP/dashboard.json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$id/values/dashboard" \
+            | jq -e '.success' > /dev/null
+          echo "Published."
+
+      - name: Remove local data
+        if: always()
+        run: rm -f "$RUNNER_TEMP/margin.db" "$RUNNER_TEMP/dashboard.json"

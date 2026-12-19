@@ -1,0 +1,12 @@
+{
+  "name": "margin-hq-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/copy-template.mjs",
+    "test": "node scripts/copy-template.mjs && node --test --experimental-loader ./test/html-loader.mjs test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
