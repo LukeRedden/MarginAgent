@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import ssl
 import urllib.parse
 import urllib.request
 from datetime import date
@@ -39,12 +40,25 @@ def milli_to_cents(m: int | None) -> int:
     return round((m or 0) / 10)
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """Use certifi's CA bundle when installed. python.org builds of Python on
+    macOS ship without system certificates, which makes every HTTPS call fail
+    with CERTIFICATE_VERIFY_FAILED. An explicit SSL_CERT_FILE still wins."""
+    if os.environ.get("SSL_CERT_FILE"):
+        return ssl.create_default_context()
+    try:
+        import certifi
+    except ImportError:
+        return ssl.create_default_context()
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def _http_get(path: str, token: str, params: dict[str, str] | None = None) -> dict[str, Any]:
     url = f"{API}{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as resp:
         return json.load(resp)["data"]
 
 
