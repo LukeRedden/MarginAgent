@@ -41,9 +41,6 @@ Data is stored in `~/.margin/margin.db` (override with `--db` or `MARGIN_DB`), s
 commands work from any folder. To always use one YNAB plan, set `YNAB_PLAN="Plan Name"`.
 Switching plans clears the old plan's YNAB data so the two never mix.
 
-```bash
-```
-
 ## Writing a plugin
 
 ```python
